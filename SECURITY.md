@@ -6,8 +6,8 @@ Security fixes are considered for the latest published release.
 
 | Version | Supported |
 | :--- | :--- |
-| `v0.1.x` | Yes |
-| Earlier public versions | No |
+| `v2.0.x` (`main`) | Yes |
+| Earlier versions (`< v2.0`) | No |
 
 ## Reporting a vulnerability
 

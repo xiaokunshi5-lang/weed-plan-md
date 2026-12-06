@@ -1,84 +1,180 @@
 #!/usr/bin/env bash
-# 初始化与校验消费项目长任务状态锚点 .agents/TASK_CARD.md。
+# 初始化与校验 v2 E3 任务交接卡（支持 .agents/TASK_CARD.md 与 项目工作流/本地交接/TASK_CARD.md 双路径）。
 set -euo pipefail
 
 SUBCMD="${1:-}"
+
 usage() {
-    echo "用法:" >&2
-    echo "  bash scripts/task_card.sh init <task-id> <plan|fix|ui> <S|M|L> [base-tag] [--force]" >&2
-    echo "  bash scripts/task_card.sh --validate [path]" >&2
+    cat >&2 <<'EOF'
+用法:
+  bash scripts/task_card.sh init [path] [--force]
+  bash scripts/task_card.sh init <task-id> <M1|M2|M3|M4> <R0|R1|R2|R3> [base-ref] [--force]
+  bash scripts/task_card.sh --validate [path]
+EOF
     exit 1
 }
 
 [ -n "$SUBCMD" ] || usage
 shift
 
+resolve_default_init_path() {
+    if [ -n "${TASK_CARD_PATH:-}" ]; then
+        printf '%s' "$TASK_CARD_PATH"
+    elif [ -d ".agents" ] && [ -w ".agents" ]; then
+        printf '%s' ".agents/TASK_CARD.md"
+    elif [ -d "项目工作流/本地交接" ] && [ -w "项目工作流/本地交接" ]; then
+        printf '%s' "项目工作流/本地交接/TASK_CARD.md"
+    elif [ -d "项目工作流" ] && [ -w "项目工作流" ]; then
+        printf '%s' "项目工作流/本地交接/TASK_CARD.md"
+    else
+        printf '%s' ".agents/TASK_CARD.md"
+    fi
+}
+
+resolve_validate_path() {
+    local arg_path="${1:-}"
+    if [ -n "$arg_path" ]; then
+        printf '%s' "$arg_path"
+    elif [ -n "${TASK_CARD_PATH:-}" ]; then
+        printf '%s' "$TASK_CARD_PATH"
+    elif [ -f ".agents/TASK_CARD.md" ]; then
+        printf '%s' ".agents/TASK_CARD.md"
+    elif [ -f "项目工作流/本地交接/TASK_CARD.md" ]; then
+        printf '%s' "项目工作流/本地交接/TASK_CARD.md"
+    else
+        printf '%s' ".agents/TASK_CARD.md"
+    fi
+}
+
 case "$SUBCMD" in
     init)
-        force=0; pos=()
-        for arg in "$@"; do
-            case "$arg" in --force) force=1 ;; -*) usage ;; *) pos+=("$arg") ;; esac
+        force=0
+        task_id=""
+        mode=""
+        risk=""
+        base_ref=""
+        pos=()
+        while [ "$#" -gt 0 ]; do
+            case "$1" in
+                --force) force=1; shift ;;
+                --task-id) [ "$#" -ge 2 ] || usage; task_id="$2"; shift 2 ;;
+                --mode) [ "$#" -ge 2 ] || usage; mode="$2"; shift 2 ;;
+                --risk) [ "$#" -ge 2 ] || usage; risk="$2"; shift 2 ;;
+                --base-ref) [ "$#" -ge 2 ] || usage; base_ref="$2"; shift 2 ;;
+                -h|--help) usage ;;
+                -*) usage ;;
+                *) pos+=("$1"); shift ;;
+            esac
         done
-        { [ "${#pos[@]}" -ge 3 ] && [ "${#pos[@]}" -le 4 ]; } || usage
-        task_id="${pos[0]}"; workflow="${pos[1]}"; tier="${pos[2]}"; base_tag="${pos[3]:-}"
-        [ -n "$task_id" ] || usage
-        case "$workflow" in plan|fix|ui) ;; *) echo "ERROR: workflow must be plan|fix|ui (got: $workflow)" >&2; exit 1 ;; esac
-        case "$tier" in S|M|L) ;; *) echo "ERROR: tier must be S|M|L (got: $tier)" >&2; exit 1 ;; esac
+
+        card_path=""
+        if [ "${#pos[@]}" -eq 0 ]; then
+            card_path=$(resolve_default_init_path)
+        elif [ "${#pos[@]}" -eq 1 ]; then
+            card_path="${pos[0]}"
+        elif [ "${#pos[@]}" -eq 3 ] || [ "${#pos[@]}" -eq 4 ]; then
+            task_id="${pos[0]}"
+            mode="${pos[1]}"
+            risk="${pos[2]}"
+            base_ref="${pos[3]:-}"
+            card_path=$(resolve_default_init_path)
+        else
+            usage
+        fi
+
+        if [ -n "$mode" ]; then
+            case "$mode" in
+                M1|M2|M3|M4) ;;
+                *) echo "ERROR: mode must be M1|M2|M3|M4 (got: $mode)" >&2; exit 1 ;;
+            esac
+        fi
+        if [ -n "$risk" ]; then
+            case "$risk" in
+                R0|R1|R2|R3) ;;
+                *) echo "ERROR: risk must be R0|R1|R2|R3 (got: $risk)" >&2; exit 1 ;;
+            esac
+        fi
+
         pack_dir="${WORKFLOW_PACK_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
         tpl_path="${pack_dir}/任务交接卡模板.md"
         [ -f "$tpl_path" ] || { echo "ERROR: missing template: $tpl_path" >&2; exit 1; }
-        card_path="${TASK_CARD_PATH:-.agents/TASK_CARD.md}"
+
         if [ -e "$card_path" ] && [ "$force" -ne 1 ]; then
             echo "ERROR: TASK_CARD already exists: $card_path (pass --force to overwrite)" >&2
             exit 1
         fi
-        if [ -z "$base_tag" ]; then
-            base_tag="$(git rev-parse --short HEAD 2>/dev/null || true)"
-            [ -n "$base_tag" ] || base_tag="UNSET"
-        fi
+
         mkdir -p "$(dirname "$card_path")"
-        T_ID="$task_id" T_WF="$workflow" T_TR="$tier" T_BT="$base_tag" awk '
-        function rep(s, k, v,   out, i) {
-            out = ""
-            while ((i = index(s, k)) > 0) {
-                out = out substr(s, 1, i - 1) v
-                s = substr(s, i + length(k))
+        if [ -z "$task_id" ] && [ -z "$mode" ] && [ -z "$risk" ] && [ -z "$base_ref" ]; then
+            cp "$tpl_path" "$card_path"
+            echo "PASS: initialized $card_path"
+        else
+            if [ -z "$base_ref" ]; then
+                base_ref="$(git rev-parse --short HEAD 2>/dev/null || true)"
+                [ -n "$base_ref" ] || base_ref="UNSET"
+            fi
+            T_ID="$task_id" T_MODE="$mode" T_RISK="$risk" T_BASE="$base_ref" awk '
+            function rep(s, k, v,   out, i) {
+                if (v == "") return s
+                out = ""
+                while ((i = index(s, k)) > 0) {
+                    out = out substr(s, 1, i - 1) v
+                    s = substr(s, i + length(k))
+                }
+                return out s
             }
-            return out s
-        }
-        {
-            line = $0
-            line = rep(line, "{{TASK_ID}}", ENVIRON["T_ID"])
-            line = rep(line, "{{plan|fix|ui}}", ENVIRON["T_WF"])
-            line = rep(line, "{{S|M|L}}", ENVIRON["T_TR"])
-            line = rep(line, "{{ACTIVE|BLOCKED|READY_FOR_GATE|DONE}}", "ACTIVE")
-            line = rep(line, "{{BASE_TAG_OR_COMMIT}}", ENVIRON["T_BT"])
-            print line
-        }' "$tpl_path" >"$card_path"
-        echo "PASS: initialized $card_path ($task_id / $workflow / $tier / $base_tag)"
+            {
+                line = $0
+                line = rep(line, "{{TASK_ID}}", ENVIRON["T_ID"])
+                line = rep(line, "{{M1|M2|M3|M4}}", ENVIRON["T_MODE"])
+                line = rep(line, "{{R0|R1|R2|R3}}", ENVIRON["T_RISK"])
+                line = rep(line, "{{ACTIVE|BLOCKED|READY_FOR_GATE|DONE}}", "ACTIVE")
+                line = rep(line, "{{BASE_REF}}", ENVIRON["T_BASE"])
+                print line
+            }' "$tpl_path" >"$card_path"
+            echo "PASS: initialized $card_path (${task_id:-template} / ${mode:-UNSET} / ${risk:-UNSET} / ${base_ref})"
+        fi
         ;;
+
     --validate)
         [ "$#" -le 1 ] || usage
-        card_path="${1:-${TASK_CARD_PATH:-.agents/TASK_CARD.md}}"
-        [ -s "$card_path" ] || { echo "ERROR: missing or empty TASK_CARD: $card_path" >&2; exit 1; }
+        card_path=$(resolve_validate_path "${1:-}")
+        if [ ! -s "$card_path" ]; then
+            echo "ERROR: missing or empty TASK_CARD: $card_path" >&2
+            exit 1
+        fi
+
         line_count=$(wc -l <"$card_path" | tr -d ' ')
-        [ "$line_count" -le 60 ] || { echo "ERROR: TASK_CARD exceeds 60 lines ($line_count): $card_path" >&2; exit 1; }
-        for key in task_id workflow tier status attempt_count base_tag; do
-            awk -v k="$key" '$0 ~ ("^" k ":[[:space:]]*") {
-                v = $0; sub("^" k ":[[:space:]]*", "", v); sub(/[[:space:]]+$/, "", v)
-                if (v ~ /^".*"$/ || v ~ /^\x27.*\x27$/) { v = substr(v, 2, length(v) - 2); gsub(/^[[:space:]]+|[[:space:]]+$/, "", v) }
-                if (length(v) > 0 && v !~ /^#/) { ok = 1; exit 0 }
-            } END { exit (ok ? 0 : 1) }' "$card_path" || { echo "ERROR: missing or empty YAML key '$key:' in $card_path" >&2; exit 1; }
-        done
-        for n in 1 2 3 4; do
-            grep -Eq "^## ${n}\." "$card_path" || { echo "ERROR: missing heading '## ${n}.' in $card_path" >&2; exit 1; }
-        done
-        if grep -q '{{' "$card_path"; then
+        if [ "$line_count" -gt 40 ]; then
+            echo "ERROR: TASK_CARD exceeds 40 lines (${line_count} > 40): $card_path" >&2
+            exit 1
+        fi
+
+        if grep -Fq '{{' "$card_path" || grep -Fq '}}' "$card_path"; then
             echo "ERROR: unresolved {{...}} placeholder in $card_path" >&2
             exit 1
         fi
-        echo "PASS: valid TASK_CARD"
+
+        if ! grep -Eq '^## .*(模式与风险|L1)' "$card_path"; then
+            echo "ERROR: missing required heading (模式与风险 / L1) in $card_path" >&2
+            exit 1
+        fi
+        if ! grep -Eq '^## .*已验证' "$card_path"; then
+            echo "ERROR: missing required heading (已验证) in $card_path" >&2
+            exit 1
+        fi
+        if ! grep -Eq '^## .*已证伪' "$card_path"; then
+            echo "ERROR: missing required heading (已证伪) in $card_path" >&2
+            exit 1
+        fi
+        if ! grep -Eq '^## .*下一步' "$card_path"; then
+            echo "ERROR: missing required heading (下一步) in $card_path" >&2
+            exit 1
+        fi
+
+        echo "PASS: valid TASK_CARD (${card_path}, ${line_count} lines)"
         ;;
+
     *)
         usage
         ;;

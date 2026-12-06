@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # 通用防灾无损回滚脚本: scripts/rollback.sh
-# 适用范围: 计划工作流 (v3.1) & 程序修复工作流 (v2.1) 共用
+# 适用范围: 核心守则 / 工程交付手册 / 高标攻坚手册 (v2.0) 共用
 # 核心保障:
 #   1. 无论工作区是否干净，回滚前必将当前 HEAD 锁定至 rescue/head_<时间戳> 分支，
 #      杜绝“已 Commit 的排障提交在 reset --hard 后从分支蒸发”的隐患。
@@ -61,7 +61,7 @@ if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     mkdir -p "$RESCUE_SNAP"
     rsync -a --exclude='.agents/snapshots' --exclude='node_modules' --exclude='.venv' ./ "$RESCUE_SNAP/"
     echo "📦 已将当前工作区封存至: ${RESCUE_SNAP}"
-    rsync -a --delete --exclude='.agents' --exclude='node_modules' --exclude='.venv' --exclude='.env*' "${TARGET_SNAP}/" ./
+    rsync -a --delete --exclude='.agents' --exclude='项目工作流' --exclude='项目工作流/本地交接' --exclude='node_modules' --exclude='.venv' --exclude='.env*' "${TARGET_SNAP}/" ./
     echo "🎉 [保险箱管理员] 已从目录快照 [${ACTION_OR_TARGET}] 无损恢复！"
     exit 0
 fi
@@ -99,6 +99,8 @@ CLEAN_ARGS=(
     -e "venv"
     -e "node_modules"
     -e ".agents"
+    -e "项目工作流/"
+    -e "项目工作流/本地交接/"
     -e "release/"
     -e "dist/"
     -e "正式版/"
@@ -108,6 +110,26 @@ CLEAN_ARGS=(
     -e "tests/test_repro_*"
 )
 
+WIP_EXCLUDES=(
+    ":(exclude)项目工作流"
+    ":(exclude)项目工作流/本地交接"
+    ":(exclude).agents"
+    ":(exclude).env"
+    ":(exclude).env.*"
+    ":(exclude)*.key"
+    ":(exclude)*.pem"
+    ":(exclude)*.token"
+    ":(exclude).venv"
+    ":(exclude)venv"
+    ":(exclude)node_modules"
+    ":(exclude)release"
+    ":(exclude)dist"
+    ":(exclude)正式版"
+    ":(exclude)归档"
+    ":(exclude)tests/repro_*"
+    ":(exclude)tests/test_repro_*"
+)
+
 HEAD_SHA=$(git rev-parse --short HEAD)
 TARGET_SHA=$(git rev-parse --short "${TARGET_REF}^{commit}")
 
@@ -115,14 +137,14 @@ TARGET_SHA=$(git rev-parse --short "${TARGET_REF}^{commit}")
 if [ "$OPTION_FLAG" = "--dry-run" ]; then
     echo "🔍 [Dry-Run 预演模式] 不会修改任何文件："
     echo "  • 当前 HEAD (${HEAD_SHA}) 将被永久锁定至救援分支: rescue/head_${TIMESTAMP}"
-    if [ -n "$(git status --porcelain)" ]; then
+    if [ -n "$(git -c core.quotepath=false status --porcelain -- . "${WIP_EXCLUDES[@]}")" ]; then
         echo "  • 检测到未提交改动，将被自动封存至救援分支: rescue/wip_${TIMESTAMP}"
     else
         echo "  • 当前工作区无未提交改动"
     fi
     echo "  • 主工作分支将重置 (reset --hard) 至: ${TARGET_REF} (${TARGET_SHA})"
     echo "  • 预计将被清理的未跟踪文件 (已应用白名单保护):"
-    git clean -n "${CLEAN_ARGS[@]}" | sed 's/^/      /'
+    git -c core.quotepath=false clean -n "${CLEAN_ARGS[@]}" | sed 's/^/      /'
     exit 0
 fi
 
@@ -161,13 +183,15 @@ for env_file in .env .env.local .env.development .env.production; do
     fi
 done
 
-# 4. 若工作区存在未提交改动，自动创建 rescue/wip_<时间戳> 分支封存
-if [ -n "$(git status --porcelain)" ]; then
+# 4. 若工作区存在未提交业务改动，自动创建 rescue/wip_<时间戳> 分支封存（排除受保护本地目录与密钥，避免切回主分支时误删未跟踪资产）
+if [ -n "$(git -c core.quotepath=false status --porcelain -- . "${WIP_EXCLUDES[@]}")" ]; then
     RESCUE_WIP_BRANCH="rescue/wip_${TIMESTAMP}"
     echo "📦 检测到未提交探索改动，正在封存至救援分支: ${RESCUE_WIP_BRANCH}..."
     git checkout -q -b "$RESCUE_WIP_BRANCH"
-    git add -A
-    git commit -q -m "chore(rescue): 自动封存回滚前的未提交代码碎片 [${TIMESTAMP}]" --no-verify || true
+    git add -A -- . "${WIP_EXCLUDES[@]}"
+    if ! git diff --cached --quiet; then
+        git commit -q -m "chore(rescue): 自动封存回滚前的未提交代码碎片 [${TIMESTAMP}]" --no-verify || true
+    fi
     echo "✅ 未提交代码已安全封存于 ${RESCUE_WIP_BRANCH}。"
 fi
 

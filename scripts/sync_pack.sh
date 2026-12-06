@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 同步或校验根目录权威文件与「开设项目时直接拖动/」分发包零漂移（显式 21 文件白名单）。
+# 同步或校验根目录权威文件与「开设项目时直接拖动/」分发包零漂移（仅包含项目使用的文件）。
 set -euo pipefail
 
 MODE="${1:-}"
@@ -13,25 +13,23 @@ PACK_DIR="${ROOT_DIR}/开设项目时直接拖动"
 
 WHITELIST=(
     "核心守则.md"
-    "任务交接卡模板.md"
-    "计划工作流.md"
-    "程序修复工作流.md"
-    "UI审美与开源组件借鉴工作流.md"
+    "工程交付手册.md"
+    "高标攻坚手册.md"
+    "项目契约手册.md"
+    "UI工程与审美手册.md"
     "项目契约模板.md"
-    "项目适配与契约初始化工作流.md"
-    "references/oss_dependency_guard.md"
-    "references/watchdog_and_recovery.md"
-    "references/ui_css_arsenal.md"
+    "任务交接卡模板.md"
+    "本地交接/.gitignore"
     "scripts/capture_baseline.sh"
+    "scripts/contract_check.sh"
+    "scripts/diff_risk_check.sh"
     "scripts/fix_attempt.sh"
     "scripts/init_project_contract.sh"
+    "scripts/install_codex_workflow.sh"
     "scripts/rollback.sh"
-    "scripts/sync_pack.sh"
     "scripts/task_card.sh"
     "scripts/ui_tactile_kit.js"
     "scripts/watchdog_gate.sh"
-    "tests/check_markdown_links.sh"
-    "tests/test_project_aware_workflow.sh"
 )
 
 in_whitelist() {
@@ -43,6 +41,20 @@ in_whitelist() {
 }
 
 if [ "$MODE" = "--sync" ]; then
+    # 移除旧版 v1 残留文档与源仓维护工具，其余意外文件由 --check 报出。
+    rm -f "$PACK_DIR/计划工作流.md" \
+        "$PACK_DIR/程序修复工作流.md" \
+        "$PACK_DIR/UI审美与开源组件借鉴工作流.md" \
+        "$PACK_DIR/项目适配与契约初始化工作流.md" \
+        "$PACK_DIR/遇到什么任务就看什么.md" \
+        "$PACK_DIR/references/oss_dependency_guard.md" \
+        "$PACK_DIR/references/watchdog_and_recovery.md" \
+        "$PACK_DIR/references/ui_css_arsenal.md" \
+        "$PACK_DIR/scripts/sync_pack.sh" \
+        "$PACK_DIR/tests/check_markdown_links.sh" \
+        "$PACK_DIR/tests/test_project_aware_workflow.sh"
+    if [ -d "$PACK_DIR/references" ]; then rmdir "$PACK_DIR/references" 2>/dev/null || :; fi
+    if [ -d "$PACK_DIR/tests" ]; then rmdir "$PACK_DIR/tests" 2>/dev/null || :; fi
     for rel in "${WHITELIST[@]}"; do
         src="${ROOT_DIR}/${rel}"
         dst="${PACK_DIR}/${rel}"

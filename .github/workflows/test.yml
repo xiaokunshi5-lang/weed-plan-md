@@ -24,11 +24,16 @@ jobs:
 
       - name: Check Shell and JavaScript syntax
         run: |
-          bash -n scripts/*.sh tests/*.sh
+          for script in scripts/*.sh tests/*.sh; do bash -n "$script" || exit; done
           node --input-type=module --check < scripts/ui_tactile_kit.js
+
+      - name: Check starter pack sync
+        run: bash scripts/sync_pack.sh --check
 
       - name: Check Markdown links
         run: bash tests/check_markdown_links.sh
 
       - name: Run isolated workflow regression tests
-        run: bash tests/test_project_aware_workflow.sh
+        run: |
+          bash tests/test_codex_install.sh
+          bash tests/test_project_aware_workflow.sh

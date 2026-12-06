@@ -1,45 +1,36 @@
-# 开设项目时直接拖动
+# 项目工作流（v2 拖入分发包）
 
-这个目录是一套**开箱即用、可整包复制**的工作流包。开新项目时，把里面的所有文件和子目录一起拖进目标项目即可，日常只需要按下面几步走：
+把这个文件夹整个复制到目标项目的根目录，并改名为 **`项目工作流`**。目录结构保持不变，Codex 和本地脚本才能沿相对路径互相找到。
 
-1. **先读底线**：让 Agent 先读 [`核心守则.md`](./核心守则.md)（42 行常驻红线：含统一 `S / M / L` 分级、先复述需求再改码的对齐规则，以及防作弊/防失控门禁）。
-2. **初始化并确认契约**：
-   - 第一次接入先跑 [`scripts/init_project_contract.sh`](./scripts/init_project_contract.sh)，它会在目标项目生成 `.agents/PROJECT_CONTRACT.md`（`DRAFT`）和本地配置骨架（不覆盖已有文件）。
-   - 让 Agent 按[`项目适配与契约初始化工作流.md`](./项目适配与契约初始化工作流.md)只读扫仓填表，由你拍板把 `contract_status` 改成 `CONFIRMED` 并把契约纳入项目 Git。之后日常任务直接读契约，不再加载初始化手册。
-3. **填好命令并锁基线**：把真实测试、核心回归、冒烟、静态检查和性能命令填进 `.agents/workflow.config`（禁用 `true` / `exit 0` 占位），在稳定提交上执行 `scripts/capture_baseline.sh <stable-tag-or-commit>`。
-4. **按任务挑主流程 + 按需翻手册**：
-   - 新功能 / 重构 → [`计划工作流.md`](./计划工作流.md)
-   - 修 Bug / 性能退步 → [`程序修复工作流.md`](./程序修复工作流.md)
-   - 契约启用了前端规则时 → [`UI审美与开源组件借鉴工作流.md`](./UI审美与开源组件借鉴工作流.md)
-   - `M / L 级`或超过 3 轮的长任务，配合 [`scripts/task_card.sh`](./scripts/task_card.sh) 与 [`任务交接卡模板.md`](./任务交接卡模板.md) 维护 `.agents/TASK_CARD.md`。
-   - 遇到外部引包、看门狗熔断或写触感 CSS 时，再分别翻 [`references/`](./references/) 里的对应手册。
+## 三步接入
 
-## 目录内容
+1. **运行安装器（需 Bash 与 Perl）**：在目标项目根目录打开 Codex 发送「帮我接入这个项目的工作流」，或直接在根目录终端运行 [安装脚本](./scripts/install_codex_workflow.sh)：
 
-| 路径 | 作用 |
+   ```bash
+   bash "./项目工作流/scripts/install_codex_workflow.sh"
+   ```
+
+2. **自动接入结果**：安装器会向项目根目录的 `AGENTS.md`（若已有 `AGENTS.override.md` 则优先写入它）注入直达 [核心守则](./核心守则.md) 的 **0-Hop 入口**（已接过旧版的项目会自动平滑升级），并在缺失时通过 [建档脚本](./scripts/init_project_contract.sh) 生成 `.agents/PROJECT_CONTRACT.md` 草稿与 `.agents/workflow.config`，保留原有规则与数据。安装完成后，从该项目根目录开一个新聊天。
+3. **按任务风险直接开工**：
+   - **局部小改（`R0 / E1`，如改按钮圆角或文案）**：在 [核心守则](./核心守则.md) 内 **0 跳转直接完成**，无需先建基线或写交接卡，改后由 [Diff 风险检查](./scripts/diff_risk_check.sh) 静默兜底。
+   - **中大型或高风险改动（`R1–R3`、`M3/M4`、建档或 UI 改造）**：按 [核心守则](./核心守则.md) 路由表**单跳（1-Hop）**打开对应专项手册；`E3` 长程任务跨聊天时，发送「接着做」即可从交接卡恢复。
+
+## 包里有什么（18 个同步文件 + 本说明）
+
+| 位置 | 用途 |
 | :--- | :--- |
-| [`核心守则.md`](./核心守则.md) | 常驻底线：先对齐再改码、跨任务红线与 `S / M / L` 分级 |
-| [`项目契约模板.md`](./项目契约模板.md) | 项目契约模板：初始化后落盘为 `.agents/PROJECT_CONTRACT.md` |
-| [`项目适配与契约初始化工作流.md`](./项目适配与契约初始化工作流.md) | 仅在建档、`DRAFT` 或修订契约时加载的扫仓与确认指南 |
-| [`任务交接卡模板.md`](./任务交接卡模板.md) | 长任务持续状态交接卡模板（运行态写入 `.agents/TASK_CARD.md`） |
-| [`计划工作流.md`](./计划工作流.md) | 主流程：新功能、重构、架构演进 |
-| [`程序修复工作流.md`](./程序修复工作流.md) | 主流程：缺陷修复、性能退步、效果纠偏 |
-| [`UI审美与开源组件借鉴工作流.md`](./UI审美与开源组件借鉴工作流.md) | 主流程：按契约裁剪的前端交互与动效规则 |
-| [`references/oss_dependency_guard.md`](./references/oss_dependency_guard.md) | 按需手册：外部依赖安全、许可证核验与溯源规范 |
-| [`references/watchdog_and_recovery.md`](./references/watchdog_and_recovery.md) | 按需手册：看门狗独立裁决、熔断与恢复指引 |
-| [`references/ui_css_arsenal.md`](./references/ui_css_arsenal.md) | 按需手册：触感反馈 CSS 样板与无障碍降级参考 |
-| [`scripts/init_project_contract.sh`](./scripts/init_project_contract.sh) | 创建 `DRAFT` 契约与 `.agents/workflow.config` 骨架 |
-| [`scripts/capture_baseline.sh`](./scripts/capture_baseline.sh) | 在稳定 Git 引用上原子捕获可信基线 |
-| [`scripts/task_card.sh`](./scripts/task_card.sh) | 初始化并校验 `.agents/TASK_CARD.md` 交接卡 |
-| [`scripts/watchdog_gate.sh`](./scripts/watchdog_gate.sh) | 校验契约、基线、新增失败、核心路径、范围、性能与静态检查 |
-| [`scripts/fix_attempt.sh`](./scripts/fix_attempt.sh) | 记录单根因修复尝试，拦截重复假设与代码震荡 |
-| [`scripts/rollback.sh`](./scripts/rollback.sh) | 创建救援分支并回滚，或处理非 Git 目录快照 |
-| [`scripts/sync_pack.sh`](./scripts/sync_pack.sh) | 在源仓库中同步根目录与本目录 20 个镜像文件并校验一致性 |
-| [`scripts/ui_tactile_kit.js`](./scripts/ui_tactile_kit.js) | 可选 Web Audio 反馈组件（默认禁音） |
-| [`tests/`](./tests/) | 工作流包自身回归与链接校验（开设项目时可选保留，不参与业务测试） |
+| [核心守则.md](./核心守则.md) | 0-Hop 唯一常驻入口：四态裁决格、风险×工作量查表、`M1–M4` 模式、`R0` 零仪式直通与 1-Hop 路由表 |
+| [工程交付手册.md](./工程交付手册.md) | `R1–R3 / E2–E3 / M1–M2`：因果链最小集、`V0–V4` 验证梯队、双层看门狗、4 轮熔断、子代理门禁与开源依赖红线 |
+| [高标攻坚手册.md](./高标攻坚手册.md) | `M3` 独立重构与 `M4` 高标攻坚 4-Gate 科学闭环（100x 提速、删半代码、属性测试、隐式不变量与锁定 Oracle） |
+| [项目契约手册.md](./项目契约手册.md)、[项目契约模板.md](./项目契约模板.md) | `L1` 用户规范 / `L2` 代码实测 / `L3` AI 推测三级认知契约建档、过时刷新与冲突裁决 |
+| [UI工程与审美手册.md](./UI工程与审美手册.md) | 视觉设计系统、全局 Theme Token（`R2`）边界与可选微交互接入说明 |
+| [任务交接卡模板.md](./任务交接卡模板.md)、[本地交接](./本地交接/) | `E3` 长程交接卡模板（≤40 行）；优先存 `.agents/TASK_CARD.md`，`.agents` 受写保护或非 Git 目录时落入 `项目工作流/本地交接/TASK_CARD.md` |
+| [scripts](./scripts/) | `contract_check.sh`、`diff_risk_check.sh`、`capture_baseline.sh`、`watchdog_gate.sh`、`fix_attempt.sh`、`init_project_contract.sh`、`install_codex_workflow.sh`、`task_card.sh`、`rollback.sh`、`ui_tactile_kit.js` |
 
-## 拖动注意事项
+## Git 项目与普通目录说明
 
-- 请**完整拖入**本目录内全部内容（保留 `核心守则.md`、模板、`references/` 与 `scripts/`），不要只拆走一两个 Markdown 文件，否则文档相对链接和门禁脚本会找不到依赖。
-- 脚本会执行 `.agents/workflow.config` 里的命令并操作 Git 分支/标签/回滚，首次使用请在副本里试跑，并用 `--dry-run` 预演回滚。
-- 源仓库中通过 [`scripts/sync_pack.sh`](./scripts/sync_pack.sh) 保持本目录 20 个运行与测试文件与根目录逐字节同步。
+- **Git 代码项目（推荐用于 `R2/R3/M4`）**：先和 Agent 确认 `.agents/PROJECT_CONTRACT.md` 中的 `L1` 底线与 `L2` 保护路径/锚点，在 `.agents/workflow.config` 填写真实命令，再运行 `bash "./项目工作流/scripts/contract_check.sh" --require` 与 `bash "./项目工作流/scripts/capture_baseline.sh" --strict`。
+- **普通非 Git 文件夹**：同样可用；跳过 Git Diff 与锚点过时对比，交接卡与排障日志保存在 [本地交接](./本地交接/)，回退使用目录快照，最终交付诚实标为 `PARTIAL`（永不伪报 `PASS`）。
+- **命令与回滚提示**：门禁会执行 `.agents/workflow.config` 里配置的本地命令；执行任何回滚前必先用 `rollback.sh <target> --dry-run` 预览影响清单并获确认。
+
+Codex 会在新会话启动时自动读取项目指令，说明见 [Codex 官方文档](https://learn.chatgpt.com/docs/agent-configuration/agents-md)。

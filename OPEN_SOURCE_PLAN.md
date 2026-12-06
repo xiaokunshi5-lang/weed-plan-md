@@ -4,38 +4,38 @@
 
 ## Purpose
 
-Publish a reusable workflow that helps an AI coding agent understand a project before changing it. The public message is not "follow more rules"; it is "align intent before coding, record the first principle, preserve the reason behind stable code, and prove no regression with evidence."
+Publish a reusable workflow pack that helps an AI coding agent align intent, respect project constraints, scale ceremony to real risk, and prove changes with objective evidence rather than narrative claims.
 
 ## What is published
 
-- **Core workflow pack**: entry `README.md`, `核心守则.md` (always-on baseline), three global workflows (plan, repair, UI), bootstrap workflow, contract template, task handoff card template, three on-demand `references/` manuals.
-- **Supporting scripts & self-tests**: eight supporting scripts (`init_project_contract.sh`, `capture_baseline.sh`, `task_card.sh`, `watchdog_gate.sh`, `fix_attempt.sh`, `rollback.sh`, `sync_pack.sh`, `ui_tactile_kit.js`), the 57-assertion isolated regression suite (`tests/test_project_aware_workflow.sh`), and `tests/check_markdown_links.sh`.
-- **Self-contained starter pack**: `开设项目时直接拖动/`, kept byte-identical across 20 mirrored files via `scripts/sync_pack.sh`.
-- **Public-repository files**: MIT license, Agent instructions, contribution guide, security policy, changelog, release plan, CI, Issue template, and `.gitignore`.
+- **Flat 1-Hop v2 workflow pack**: entry `README.md`, `核心守则.md` (0-Hop always-on kernel, `<=100` lines), four flat 1-Hop playbooks (`工程交付手册.md`, `高标攻坚手册.md`, `项目契约手册.md`, `UI工程与审美手册.md`), two templates (`项目契约模板.md`, `任务交接卡模板.md`), and `本地交接/.gitignore`.
+- **Deterministic scripts & self-tests**: runtime gates and helpers (`contract_check.sh`, `diff_risk_check.sh`, `capture_baseline.sh`, `watchdog_gate.sh`, `fix_attempt.sh`, `init_project_contract.sh`, `install_codex_workflow.sh`, `task_card.sh`, `rollback.sh`, `ui_tactile_kit.js`), repository sync checker (`sync_pack.sh`), and isolated test suites under `tests/`.
+- **Self-contained starter pack**: `开设项目时直接拖动/` (18 synced runtime files plus `README.md`), maintained via `scripts/sync_pack.sh` and copied into consuming projects as `项目工作流/`.
+- **Public-repository files**: MIT license, Agent instructions, contribution guide, security policy, changelog, release plan, classification index, CI, Issue template, and `.gitignore`.
 
-Only the current workflow pack is published. Local archives, private projects, process logs, snapshots, baselines, credentials, and absolute workstation paths are excluded. The public Git history begins with one clean release commit.
+Only the current workflow pack is published. Local archives, private projects, `.agents/` state, generated baselines, snapshots, local handoff cards, credentials, and absolute workstation paths are excluded.
 
 ## How to explain the design
 
-The pack separates three concerns:
+The v2 pack separates four concerns cleanly:
 
-1. **Global process**: how to plan, repair, question, adjudicate, verify, and roll back.
-2. **Project contract**: what the specific project values, which stable behaviors must remain, and why unusual code exists.
-3. **Evidence**: the commands, baseline, failure signatures, and performance values that distinguish a verified change from an opinion.
+1. **Global 0-Hop / 1-Hop process**: risk (`R0–R3`) decoupled from effort (`E1–E3`) with post-edit mechanical escalation (`diff_risk_check.sh`), four explicit change modes (`M1–M4`), a progress-aware circuit breaker, and two-layer watchdog verification (`Layer 1` deterministic scripts + `Layer 2` clean-room adversarial verification on `R2/R3/M4`).
+2. **Epistemic project contract**: `L1` user-normative invariants (hash-locked), `L2` code/test-observed facts (Git-anchor staleness detection with safe in-place refresh), and `L3` physically isolated AI hypotheses (never a hard gate).
+3. **Grounded high-ambition mode (`M4`)**: four-gate scientific loop (feasibility bound -> locked external `oracle.sha256` -> sandboxed exploration -> proof-carrying delivery) for 100x optimization, safe dead-code deletion, bug-to-property testing, and invariant mining.
+4. **Honest four-state evidence**: `PASS | PARTIAL | FAIL | WAIVED`, where missing checks, non-Git directories, or quarantined flakes yield `PARTIAL`, never `PASS`.
 
-Examples such as real-time interpretation, games, and expressive frontends illustrate different quality orderings. They are not hardcoded categories. A review suggestion may be accepted, rejected, or deferred only with evidence. Confirmed invariants are protected; proven defects are not.
+Examples such as real-time interpretation, games, and expressive frontends illustrate different quality orderings. They are not hardcoded categories. A review suggestion may be accepted, rejected, or deferred only with evidence.
 
 ## Release policy
 
-- `v0.1.0` is an early public version. Do not claim absolute stability or zero regressions.
-- Keep global templates domain-neutral and place project-specific decisions in the consuming project's contract.
-- Require Shell/JS syntax checks, pack sync verification (`scripts/sync_pack.sh --check`), Markdown local link checks, isolated regression tests, and a clean-clone test before a release.
-- Do not require users to upload project source. Local evidence configuration and generated baselines remain outside this repository.
+- Keep global playbooks and templates domain-neutral, concise, and strictly within the flat 1-Hop topology.
+- Require Shell/JS syntax checks, pack sync verification (`bash scripts/sync_pack.sh --check`), Markdown local link checks, `bash tests/test_codex_install.sh`, `bash tests/test_project_aware_workflow.sh`, and a clean-clone check before a release.
+- Do not require users to upload project source. Local evidence configuration, generated baselines, and handoff cards remain outside this repository.
 - Prefer new commits for post-publication corrections; do not rewrite public history.
-- Reproducibility and truthful `PASS` / `PARTIAL` semantics take priority over adding more workflow steps.
+- Reproducibility and truthful `PASS | PARTIAL | FAIL | WAIVED` semantics take priority over adding extra workflow ceremony.
 
 ## Verification and rollback boundaries
 
-CI runs on Ubuntu with standard Bash, Git, and Node.js and uses no repository secrets. Release is created only after the private-stage CI succeeds and the repository has been switched to public. If the repository name becomes unavailable, publication stops. If CI or visibility switching fails, no Release is created until the problem is fixed.
+CI runs on Ubuntu with standard Bash, Git, Perl, and Node.js and uses no repository secrets. Releases are created only after CI succeeds.
 
-The scripts execute local evidence commands and may create Git commits, tags, and rescue branches or perform a hard reset. README and `SECURITY.md` state these effects. Users remain responsible for reviewing local configuration and keeping independent backups.
+The runtime scripts execute local commands configured in `.agents/workflow.config` and may create rescue branches, Git tags, commits (only when explicitly requested via `--commit`), or directory snapshots. Rollback workflows require a `--dry-run` preview and explicit user confirmation before destructive reset. Users remain responsible for reviewing local configuration and keeping independent backups.
