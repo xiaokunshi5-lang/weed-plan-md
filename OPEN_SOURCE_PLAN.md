@@ -8,9 +8,9 @@ Publish a reusable workflow that helps an AI coding agent understand a project b
 
 ## What is published
 
-- **Core workflow pack**: entry `README.md`, `核心守则.md` (always-on baseline), three global workflows (plan, repair, UI), bootstrap workflow, contract template, task handoff card template, three on-demand `references/` manuals, and the historical research record (`工作流完善调研与实施计划.md`).
+- **Core workflow pack**: entry `README.md`, `核心守则.md` (always-on baseline), three global workflows (plan, repair, UI), bootstrap workflow, contract template, task handoff card template, three on-demand `references/` manuals.
 - **Supporting scripts & self-tests**: eight supporting scripts (`init_project_contract.sh`, `capture_baseline.sh`, `task_card.sh`, `watchdog_gate.sh`, `fix_attempt.sh`, `rollback.sh`, `sync_pack.sh`, `ui_tactile_kit.js`), the 57-assertion isolated regression suite (`tests/test_project_aware_workflow.sh`), and `tests/check_markdown_links.sh`.
-- **Self-contained starter pack**: `开设项目时直接拖动/`, kept byte-identical across 21 mirrored files via `scripts/sync_pack.sh`.
+- **Self-contained starter pack**: `开设项目时直接拖动/`, kept byte-identical across 20 mirrored files via `scripts/sync_pack.sh`.
 - **Public-repository files**: MIT license, Agent instructions, contribution guide, security policy, changelog, release plan, CI, Issue template, and `.gitignore`.
 
 Only the current workflow pack is published. Local archives, private projects, process logs, snapshots, baselines, credentials, and absolute workstation paths are excluded. The public Git history begins with one clean release commit.

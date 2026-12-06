@@ -28,14 +28,13 @@
 | [`references/oss_dependency_guard.md`](./references/oss_dependency_guard.md) | 按需手册：外部依赖安全、许可证核验与溯源规范 |
 | [`references/watchdog_and_recovery.md`](./references/watchdog_and_recovery.md) | 按需手册：看门狗独立裁决、熔断与恢复指引 |
 | [`references/ui_css_arsenal.md`](./references/ui_css_arsenal.md) | 按需手册：触感反馈 CSS 样板与无障碍降级参考 |
-| [`工作流完善调研与实施计划.md`](./工作流完善调研与实施计划.md) | 历史调研记录；日常开工不用打开，保留供追溯 |
 | [`scripts/init_project_contract.sh`](./scripts/init_project_contract.sh) | 创建 `DRAFT` 契约与 `.agents/workflow.config` 骨架 |
 | [`scripts/capture_baseline.sh`](./scripts/capture_baseline.sh) | 在稳定 Git 引用上原子捕获可信基线 |
 | [`scripts/task_card.sh`](./scripts/task_card.sh) | 初始化并校验 `.agents/TASK_CARD.md` 交接卡 |
 | [`scripts/watchdog_gate.sh`](./scripts/watchdog_gate.sh) | 校验契约、基线、新增失败、核心路径、范围、性能与静态检查 |
 | [`scripts/fix_attempt.sh`](./scripts/fix_attempt.sh) | 记录单根因修复尝试，拦截重复假设与代码震荡 |
 | [`scripts/rollback.sh`](./scripts/rollback.sh) | 创建救援分支并回滚，或处理非 Git 目录快照 |
-| [`scripts/sync_pack.sh`](./scripts/sync_pack.sh) | 在源仓库中同步根目录与本目录 21 个镜像文件并校验一致性 |
+| [`scripts/sync_pack.sh`](./scripts/sync_pack.sh) | 在源仓库中同步根目录与本目录 20 个镜像文件并校验一致性 |
 | [`scripts/ui_tactile_kit.js`](./scripts/ui_tactile_kit.js) | 可选 Web Audio 反馈组件（默认禁音） |
 | [`tests/`](./tests/) | 工作流包自身回归与链接校验（开设项目时可选保留，不参与业务测试） |
 
@@ -43,4 +42,4 @@
 
 - 请**完整拖入**本目录内全部内容（保留 `核心守则.md`、模板、`references/` 与 `scripts/`），不要只拆走一两个 Markdown 文件，否则文档相对链接和门禁脚本会找不到依赖。
 - 脚本会执行 `.agents/workflow.config` 里的命令并操作 Git 分支/标签/回滚，首次使用请在副本里试跑，并用 `--dry-run` 预演回滚。
-- 源仓库中通过 [`scripts/sync_pack.sh`](./scripts/sync_pack.sh) 保持本目录 21 个运行与测试文件与根目录逐字节同步。
+- 源仓库中通过 [`scripts/sync_pack.sh`](./scripts/sync_pack.sh) 保持本目录 20 个运行与测试文件与根目录逐字节同步。

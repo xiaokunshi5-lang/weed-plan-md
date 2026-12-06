@@ -94,8 +94,8 @@ WORKFLOW_PACK="/path/to/weed-plan-md"
 | **新功能、重构与交付** | [`计划工作流.md`](./计划工作流.md) | [`watchdog_gate.sh`](./scripts/watchdog_gate.sh) |
 | **缺陷排查、回滚与纠偏** | [`程序修复工作流.md`](./程序修复工作流.md) | [`fix_attempt.sh`](./scripts/fix_attempt.sh)、[`rollback.sh`](./scripts/rollback.sh) |
 | **按契约裁剪的前端微交互** | [`UI审美与开源组件借鉴工作流.md`](./UI审美与开源组件借鉴工作流.md) | [`ui_tactile_kit.js`](./scripts/ui_tactile_kit.js)（默认禁音） |
-| **按需参考手册** | [`oss_dependency_guard.md`](./references/oss_dependency_guard.md)、[`watchdog_and_recovery.md`](./references/watchdog_and_recovery.md)、[`ui_css_arsenal.md`](./references/ui_css_arsenal.md) | [`sync_pack.sh`](./scripts/sync_pack.sh)（同步 21 个镜像文件） |
-| **设计依据与发布边界** | [`工作流完善调研与实施计划.md`](./工作流完善调研与实施计划.md)、[`OPEN_SOURCE_PLAN.md`](./OPEN_SOURCE_PLAN.md) | [`test_project_aware_workflow.sh`](./tests/test_project_aware_workflow.sh) |
+| **按需参考手册** | [`oss_dependency_guard.md`](./references/oss_dependency_guard.md)、[`watchdog_and_recovery.md`](./references/watchdog_and_recovery.md)、[`ui_css_arsenal.md`](./references/ui_css_arsenal.md) | [`sync_pack.sh`](./scripts/sync_pack.sh)（同步 20 个镜像文件） |
+| **开源发布边界** | [`OPEN_SOURCE_PLAN.md`](./OPEN_SOURCE_PLAN.md)、[`CHANGELOG.md`](./CHANGELOG.md) | [`test_project_aware_workflow.sh`](./tests/test_project_aware_workflow.sh) |
 
 ---
 

@@ -4,6 +4,10 @@ All notable changes to WEED PLAN.MD are documented here. This project uses seman
 
 ## [Unreleased]
 
+### Removed
+
+- Removed the standalone workflow research/implementation plan from the repository and starter pack; updated indexes and the starter-pack allowlist.
+
 ### Changed
 
 - Refactored the workflow pack into a four-layer single-authority, progressive-disclosure architecture (`核心守则.md`, `.agents/PROJECT_CONTRACT.md`, `.agents/TASK_CARD.md`, and streamlined main workflows), significantly reducing always-loaded startup context.
@@ -15,7 +19,7 @@ All notable changes to WEED PLAN.MD are documented here. This project uses seman
 
 - `核心守则.md` (Layer 1 always-on baseline rules), `任务交接卡模板.md` (Layer 3 task handoff card template), and three on-demand reference manuals under `references/` (`oss_dependency_guard.md`, `watchdog_and_recovery.md`, `ui_css_arsenal.md`).
 - `scripts/task_card.sh` to initialize and validate `.agents/TASK_CARD.md` for `M`/`L` and multi-turn tasks.
-- `scripts/sync_pack.sh` (`--sync` / `--check`) for explicit allowlist mirroring to `开设项目时直接拖动/` and zero-drift enforcement across all 21 mirrored files.
+- `scripts/sync_pack.sh` (`--sync` / `--check`) for explicit allowlist mirroring to `开设项目时直接拖动/` and zero-drift enforcement across all 20 mirrored files.
 - `scripts/watchdog_gate.sh` guardrails: no-op dummy-command rejection (`true`, `:`, `exit 0`), `REPRO_REPEAT` repeated reproduction checks, `MAX_DIFF_FILES` / `ALLOWED_PATHS` diff scope gates, and strict waiver enforcement via `REQUIRE_WAIVER_ADR=1`.
 - A purpose-based classification map with a self-contained drag-and-drop pack for starting a new project.
 - Separate entry points for maintenance tests, open-source governance, research records, and GitHub automation.

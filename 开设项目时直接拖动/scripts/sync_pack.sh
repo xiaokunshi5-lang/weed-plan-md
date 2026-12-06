@@ -19,7 +19,6 @@ WHITELIST=(
     "UI审美与开源组件借鉴工作流.md"
     "项目契约模板.md"
     "项目适配与契约初始化工作流.md"
-    "工作流完善调研与实施计划.md"
     "references/oss_dependency_guard.md"
     "references/watchdog_and_recovery.md"
     "references/ui_css_arsenal.md"

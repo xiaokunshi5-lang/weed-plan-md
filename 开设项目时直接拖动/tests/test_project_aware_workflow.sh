@@ -116,8 +116,7 @@ for doc in \
     "程序修复工作流.md" \
     "UI审美与开源组件借鉴工作流.md" \
     "项目适配与契约初始化工作流.md" \
-    "项目契约模板.md" \
-    "工作流完善调研与实施计划.md"; do
+    "项目契约模板.md"; do
     [ -f "${WORKFLOW_PACK}/${doc}" ] || { echo "FAIL: missing ${doc}" >&2; exit 1; }
 done
 echo "PASS: shell syntax, JS syntax, and linked core documents"
