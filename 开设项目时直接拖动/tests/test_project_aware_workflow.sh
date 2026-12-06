@@ -340,4 +340,273 @@ expect_status 0 "non-Git snapshot rollback succeeds" \
 echo "PASS: non-Git rollback dry-run is read-only and restore works"
 pass_count=$((pass_count + 1))
 
+echo "== Pack sync, drift detection, and lean architecture invariants =="
+expect_status 0 "workflow pack is in sync with root repository" \
+    bash "$WORKFLOW_PACK/scripts/sync_pack.sh" --check
+
+DRIFT_DIR="${TMP_ROOT}/pack-drift"
+mkdir -p "$DRIFT_DIR/references" "$DRIFT_DIR/scripts" "$DRIFT_DIR/tests"
+for f in "$WORKFLOW_PACK"/*.md; do [ -f "$f" ] && cp -p "$f" "$DRIFT_DIR/"; done
+for f in "$WORKFLOW_PACK"/references/*; do [ -f "$f" ] && cp -p "$f" "$DRIFT_DIR/references/"; done
+for f in "$WORKFLOW_PACK"/scripts/*; do [ -f "$f" ] && cp -p "$f" "$DRIFT_DIR/scripts/"; done
+for f in "$WORKFLOW_PACK"/tests/*; do [ -f "$f" ] && cp -p "$f" "$DRIFT_DIR/tests/"; done
+bash "$DRIFT_DIR/scripts/sync_pack.sh" --sync >/dev/null
+printf '\n<!-- simulated pack drift -->\n' >> "$DRIFT_DIR/开设项目时直接拖动/核心守则.md"
+expect_status 1 "pack drift check rejects modified file in 开设项目时直接拖动/" \
+    bash "$DRIFT_DIR/scripts/sync_pack.sh" --check
+bash "$DRIFT_DIR/scripts/sync_pack.sh" --sync >/dev/null
+printf 'unexpected leftover\n' > "$DRIFT_DIR/开设项目时直接拖动/unexpected_leftover.md"
+if bash "$DRIFT_DIR/scripts/sync_pack.sh" --check >/dev/null 2>&1; then
+    echo "FAIL: pack drift check did not reject unexpected extra file in 开设项目时直接拖动/" >&2
+    exit 1
+fi
+
+check_lean_architecture_invariants() {
+    local spec file max_lines actual_lines kw tpl wf
+    for spec in \
+        "核心守则.md:75" \
+        "任务交接卡模板.md:35" \
+        "项目契约模板.md:105" \
+        "计划工作流.md:130" \
+        "程序修复工作流.md:140" \
+        "UI审美与开源组件借鉴工作流.md:110" \
+        "项目适配与契约初始化工作流.md:80" \
+        "references/oss_dependency_guard.md:65" \
+        "references/watchdog_and_recovery.md:85" \
+        "references/ui_css_arsenal.md:140"; do
+        file="${spec%%:*}"
+        max_lines="${spec#*:}"
+        [ -f "${WORKFLOW_PACK}/${file}" ] || { echo "missing file: ${file}" >&2; return 1; }
+        actual_lines=$(wc -l < "${WORKFLOW_PACK}/${file}" | tr -d ' ')
+        if [ "$actual_lines" -gt "$max_lines" ]; then
+            echo "line budget exceeded: ${file} (${actual_lines} > ${max_lines})" >&2
+            return 1
+        fi
+    done
+
+    for kw in "PROJECT_CONTRACT.md" "PARTIAL" "复述" "需求对齐" "术语" "fix_attempt.sh" "rollback.sh" "TASK_CARD.md"; do
+        if ! grep -Fq "$kw" "${WORKFLOW_PACK}/核心守则.md"; then
+            echo "missing required rule keyword in 核心守则.md: ${kw}" >&2
+            return 1
+        fi
+    done
+    if ! grep -Eq '扩|做深不做大' "${WORKFLOW_PACK}/核心守则.md"; then
+        echo "missing scope discipline keyword (扩|做深不做大) in 核心守则.md" >&2
+        return 1
+    fi
+
+    for tpl in "项目契约模板.md" "任务交接卡模板.md"; do
+        if ! perl -ne 'exit 1 if /\]\((?!https?:|mailto:|#)[^)]+\)/' "${WORKFLOW_PACK}/${tpl}"; then
+            echo "relative markdown link found in template: ${tpl}" >&2
+            return 1
+        fi
+    done
+
+    for wf in "计划工作流.md" "程序修复工作流.md" "UI审美与开源组件借鉴工作流.md"; do
+        for kw in "核心守则.md" "复述" "需求对齐" "watchdog_gate.sh"; do
+            if ! grep -Fq "$kw" "${WORKFLOW_PACK}/${wf}"; then
+                echo "missing required gate reference '${kw}' in ${wf}" >&2
+                return 1
+            fi
+        done
+    done
+}
+expect_status 0 "lean architecture budgets, strong rules, template isolation, and workflow gates hold" \
+    check_lean_architecture_invariants
+
+echo "== Custom TEST_DIR, repro stability, and scope boundary gates =="
+SPEC_DIR="${TMP_ROOT}/custom-test-dir"
+mkdir -p "$SPEC_DIR/spec" "$SPEC_DIR/src"
+cd "$SPEC_DIR"
+git init -q
+git config user.name "Workflow Test"
+git config user.email "workflow-test@example.com"
+prepare_contract
+cat > spec/test_sample.py <<'EOF'
+import unittest
+
+
+class TestSample(unittest.TestCase):
+    def test_ok(self):
+        self.assertEqual(1 + 1, 2)
+EOF
+cat > spec/repro.sh <<'EOF'
+#!/usr/bin/env bash
+echo "spec reproduction is green"
+exit 0
+EOF
+for name in core smoke lint; do
+    cat > "spec/${name}.sh" <<EOF
+#!/usr/bin/env bash
+echo "spec ${name} passed"
+exit 0
+EOF
+done
+cat > spec/bench.sh <<'EOF'
+#!/usr/bin/env bash
+cat bench.value
+EOF
+printf '100\n' > bench.value
+printf 'v1\n' > src/app.txt
+chmod +x spec/*.sh
+cat > .agents/workflow.config <<'EOF'
+CONTRACT_PATH=".agents/PROJECT_CONTRACT.md"
+TEST_DIR="spec"
+TEST_CMD=""
+CORE_REGRESSION_CMD="bash spec/core.sh"
+SMOKE_CMD="bash spec/smoke.sh"
+LINT_CMD="bash spec/lint.sh"
+BENCH_CMD="bash spec/bench.sh"
+BENCH_THRESHOLD="3"
+BENCH_HIGHER_IS_BETTER="0"
+PERF_CRITICAL="0"
+EOF
+git add -A
+git commit -q -m "custom spec baseline fixtures"
+git tag pre-spec-stable
+
+expect_status 0 "capture baseline auto-detects custom TEST_DIR=spec without tests/" \
+    "$WORKFLOW_PACK/scripts/capture_baseline.sh" pre-spec-stable
+grep -q 'BASELINE_TEST_STATUS="0"' .agents/baseline/manifest.env \
+    || { echo "FAIL: custom TEST_DIR=spec did not execute auto-detected tests" >&2; exit 1; }
+
+expect_status 0 "watchdog passes with custom TEST_DIR=spec" \
+    "$WORKFLOW_PACK/scripts/watchdog_gate.sh" spec/repro.sh pre-spec-stable
+grep -qF "PASS" "$LAST_OUTPUT" \
+    || { echo "FAIL: custom TEST_DIR=spec watchdog output did not include PASS" >&2; exit 1; }
+
+FLAKY_COUNTER="${TMP_ROOT}/flaky.count"
+printf '0\n' > "$FLAKY_COUNTER"
+cat > "${TMP_ROOT}/flaky_repro.sh" <<EOF
+#!/usr/bin/env bash
+c=\$(cat "${FLAKY_COUNTER}")
+c=\$((c + 1))
+printf '%s\n' "\$c" > "${FLAKY_COUNTER}"
+[ "\$c" -lt 2 ]
+EOF
+chmod +x "${TMP_ROOT}/flaky_repro.sh"
+flaky_status=0
+env REPRO_REPEAT=3 "$WORKFLOW_PACK/scripts/watchdog_gate.sh" "${TMP_ROOT}/flaky_repro.sh" pre-spec-stable >"$LAST_OUTPUT" 2>&1 || flaky_status=$?
+if [ "$flaky_status" -ne 101 ]; then
+    echo "FAIL: REPRO_REPEAT=3 expected exit 101 on flaky repro, got ${flaky_status}" >&2
+    sed 's/^/    /' "$LAST_OUTPUT" >&2
+    exit 1
+fi
+
+mkdir -p docs
+printf 'out of scope\n' > docs/outside.txt
+scope_path_status=0
+env ALLOWED_PATHS="src/" "$WORKFLOW_PACK/scripts/watchdog_gate.sh" spec/repro.sh pre-spec-stable >"$LAST_OUTPUT" 2>&1 || scope_path_status=$?
+if [ "$scope_path_status" -ne 109 ]; then
+    echo "FAIL: ALLOWED_PATHS expected exit 109 on out-of-scope file, got ${scope_path_status}" >&2
+    sed 's/^/    /' "$LAST_OUTPUT" >&2
+    exit 1
+fi
+rm -rf docs
+
+printf 'v2\n' > src/app.txt
+printf 'extra\n' > src/extra.txt
+scope_count_status=0
+env MAX_DIFF_FILES=1 ALLOWED_PATHS="src/" "$WORKFLOW_PACK/scripts/watchdog_gate.sh" spec/repro.sh pre-spec-stable >"$LAST_OUTPUT" 2>&1 || scope_count_status=$?
+if [ "$scope_count_status" -ne 109 ]; then
+    echo "FAIL: MAX_DIFF_FILES=1 expected exit 109 on 2 changed files, got ${scope_count_status}" >&2
+    sed 's/^/    /' "$LAST_OUTPUT" >&2
+    exit 1
+fi
+git checkout -q -- src/app.txt
+rm -f src/extra.txt
+
+echo "== Dummy command blocking and waiver ADR governance =="
+DUMMY_BASE_DIR="${TMP_ROOT}/dummy-baseline"
+setup_project "$DUMMY_BASE_DIR" pass normal 0
+perl -0pi -e 's/SMOKE_CMD="[^"]*"/SMOKE_CMD="true"/' .agents/workflow.config
+expect_status 1 "capture baseline rejects dummy SMOKE_CMD=true" \
+    "$WORKFLOW_PACK/scripts/capture_baseline.sh" pre-feature-stable
+grep -qF "假命令" "$LAST_OUTPUT" \
+    || { echo "FAIL: capture_baseline did not reject dummy command with expected diagnostic" >&2; exit 1; }
+
+DUMMY_GATE_DIR="${TMP_ROOT}/dummy-gate"
+setup_project "$DUMMY_GATE_DIR" pass normal 0
+"$WORKFLOW_PACK/scripts/capture_baseline.sh" pre-feature-stable >/dev/null
+perl -0pi -e 's/LINT_CMD="[^"]*"/LINT_CMD="exit 0"/' .agents/workflow.config
+expect_status 106 "watchdog rejects dummy LINT_CMD=exit 0" \
+    "$WORKFLOW_PACK/scripts/watchdog_gate.sh" tests/repro.sh pre-feature-stable
+grep -qF "拒绝空操作假验证命令" "$LAST_OUTPUT" \
+    || { echo "FAIL: watchdog did not reject dummy command with expected diagnostic" >&2; exit 1; }
+
+WAIVER_ADR_DIR="${TMP_ROOT}/waiver-adr"
+setup_project "$WAIVER_ADR_DIR" pass none 0
+"$WORKFLOW_PACK/scripts/capture_baseline.sh" pre-feature-stable >/dev/null
+rm -rf .agents/decisions
+expect_status 0 "ALLOW_UNVERIFIED=1 without ADR warns and reports PARTIAL" \
+    env ALLOW_UNVERIFIED=1 "$WORKFLOW_PACK/scripts/watchdog_gate.sh" tests/repro.sh pre-feature-stable
+[ "$(grep -cF "WARN" "$LAST_OUTPUT" || true)" -ge 1 ] \
+    && [ "$(grep -cF "PARTIAL" "$LAST_OUTPUT" || true)" -ge 1 ] \
+    && [ "$(grep -cF "PASS:" "$LAST_OUTPUT" || true)" -eq 0 ] \
+    && [ "$(grep -cF "看门狗结论 PASS" "$LAST_OUTPUT" || true)" -eq 0 ] \
+    || { echo "FAIL: ALLOW_UNVERIFIED=1 output must contain WARN and PARTIAL without PASS" >&2; sed 's/^/    /' "$LAST_OUTPUT" >&2; exit 1; }
+
+expect_status 106 "REQUIRE_WAIVER_ADR=1 blocks ALLOW_UNVERIFIED=1 without ADR" \
+    env ALLOW_UNVERIFIED=1 REQUIRE_WAIVER_ADR=1 "$WORKFLOW_PACK/scripts/watchdog_gate.sh" tests/repro.sh pre-feature-stable
+
+mkdir -p .agents/decisions
+cat > .agents/decisions/ADR-001.md <<'EOF'
+# ADR-001: Benchmark waiver
+
+Benchmark runner is unavailable in this isolated fixture.
+EOF
+expect_status 0 "REQUIRE_WAIVER_ADR=1 allows PARTIAL once ADR exists" \
+    env ALLOW_UNVERIFIED=1 REQUIRE_WAIVER_ADR=1 "$WORKFLOW_PACK/scripts/watchdog_gate.sh" tests/repro.sh pre-feature-stable
+[ "$(grep -cF "PARTIAL" "$LAST_OUTPUT" || true)" -ge 1 ] \
+    || { echo "FAIL: ADR-backed waiver output must contain PARTIAL" >&2; sed 's/^/    /' "$LAST_OUTPUT" >&2; exit 1; }
+
+echo "== TASK_CARD lifecycle and non-interference =="
+TASK_CARD_DIR="${TMP_ROOT}/task-card"
+setup_project "$TASK_CARD_DIR" pass normal 0
+expect_status 0 "task_card.sh init creates .agents/TASK_CARD.md" \
+    env WORKFLOW_PACK_DIR="$WORKFLOW_PACK" "$WORKFLOW_PACK/scripts/task_card.sh" init T-104 fix M
+[ -s .agents/TASK_CARD.md ] || { echo "FAIL: .agents/TASK_CARD.md was not created" >&2; exit 1; }
+
+expect_status 1 "task_card.sh --validate rejects unresolved placeholders" \
+    "$WORKFLOW_PACK/scripts/task_card.sh" --validate
+
+perl -0pi -e 's/\{\{[^}]*\}\}/confirmed-task-state/g' .agents/TASK_CARD.md
+expect_status 0 "task_card.sh --validate accepts filled TASK_CARD" \
+    "$WORKFLOW_PACK/scripts/task_card.sh" --validate
+
+verify_task_card_non_interference() {
+    local gate_out="${TMP_ROOT}/task-card-gate.log"
+    local fix_out="${TMP_ROOT}/task-card-fix.log"
+
+    [ -f .agents/TASK_CARD.md ] || { echo "missing .agents/TASK_CARD.md" >&2; return 1; }
+    "$WORKFLOW_PACK/scripts/capture_baseline.sh" pre-feature-stable || {
+        echo "capture_baseline.sh failed with active TASK_CARD.md" >&2
+        return 1
+    }
+    "$WORKFLOW_PACK/scripts/watchdog_gate.sh" tests/repro.sh pre-feature-stable >"$gate_out" 2>&1 || {
+        cat "$gate_out" >&2
+        echo "watchdog_gate.sh failed with active TASK_CARD.md" >&2
+        return 1
+    }
+    grep -qF "PASS" "$gate_out" || {
+        cat "$gate_out" >&2
+        echo "watchdog_gate.sh did not output PASS with active TASK_CARD.md" >&2
+        return 1
+    }
+
+    rm -f .agents/TASK_CARD.md .agents/HANDOFF.md
+    env ALLOW_SECOND_OPINION=1 "$WORKFLOW_PACK/scripts/fix_attempt.sh" 104 "verify second opinion warning without task card" >"$fix_out" 2>&1 || {
+        cat "$fix_out" >&2
+        echo "fix_attempt.sh failed under ALLOW_SECOND_OPINION=1" >&2
+        return 1
+    }
+    grep -qF "WARN:" "$fix_out" || {
+        cat "$fix_out" >&2
+        echo "fix_attempt.sh did not output WARN without TASK_CARD.md" >&2
+        return 1
+    }
+}
+expect_status 0 "active TASK_CARD does not interfere with baseline/watchdog and missing card warns on second opinion" \
+    verify_task_card_non_interference
+
 echo "ALL PASS: ${pass_count} assertions"

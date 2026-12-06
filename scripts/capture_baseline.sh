@@ -14,6 +14,7 @@ BENCH_CMD=""
 CORE_REGRESSION_CMD=""
 SMOKE_CMD=""
 FAILURE_SIGNATURE_CMD=""
+TEST_DIR="tests"
 BENCH_THRESHOLD="${BENCH_THRESHOLD:-3}"
 BENCH_HIGHER_IS_BETTER="0"
 PERF_CRITICAL="${PERF_CRITICAL:-0}"
@@ -67,6 +68,11 @@ evidence_digest() {
     sha256_text "$payload"
 }
 
+is_dummy_cmd() {
+    local re='^[[:space:]]*(true|:|exit([[:space:]]+0)?)[[:space:]]*$'
+    [[ "$1" =~ $re ]]
+}
+
 detect_test_cmd() {
     if [ -n "$TEST_CMD" ]; then echo "$TEST_CMD"; return; fi
     if [ -f package.json ]; then
@@ -76,8 +82,8 @@ detect_test_cmd() {
     elif [ -f go.mod ]; then
         echo "go test ./..."
     elif [ -f pyproject.toml ] || [ -f pytest.ini ] || [ -f requirements.txt ] || [ -f setup.py ] \
-        || { [ -d tests ] && find tests -maxdepth 2 -name '*.py' -print -quit | grep -q .; }; then
-        if command -v pytest >/dev/null 2>&1; then echo "pytest -q"; else echo "python3 -m unittest discover -s tests"; fi
+        || { [ -d "$TEST_DIR" ] && find "$TEST_DIR" -maxdepth 2 -name '*.py' -print -quit | grep -q .; }; then
+        if command -v pytest >/dev/null 2>&1; then echo "pytest -q"; else echo "python3 -m unittest discover -s ${TEST_DIR}"; fi
     fi
 }
 
@@ -143,6 +149,13 @@ case "$PERF_CRITICAL" in
     0|1) ;;
     *) echo "❌ PERF_CRITICAL 只能是 0 或 1，当前值: ${PERF_CRITICAL}" >&2; exit 1 ;;
 esac
+for cmd_var in TEST_CMD CORE_REGRESSION_CMD SMOKE_CMD LINT_CMD BENCH_CMD; do
+    cmd_val="${!cmd_var}"
+    if [ -n "$cmd_val" ] && is_dummy_cmd "$cmd_val"; then
+        echo "❌ 拒绝捕获假基线: ${cmd_var} 不能配置为空操作假命令 (${cmd_val})。" >&2
+        exit 1
+    fi
+done
 CONTRACT_STATUS=$(sed -n 's/^contract_status:[[:space:]]*//p' "$CONTRACT_PATH" | head -n 1 | tr -d '"')
 if [ "$CONTRACT_STATUS" != "CONFIRMED" ]; then
     echo "❌ 项目契约尚未 CONFIRMED: $CONTRACT_STATUS" >&2

@@ -14,20 +14,21 @@ WEED PLAN.MD is a documentation-first workflow pack. A good change makes it easi
 ## Local verification
 
 ```bash
-bash -n scripts/*.sh
+bash -n scripts/*.sh tests/*.sh
 node --input-type=module --check < scripts/ui_tactile_kit.js
+bash scripts/sync_pack.sh --check
 bash tests/check_markdown_links.sh
 bash tests/test_project_aware_workflow.sh
 ```
 
-Tests must create their own temporary fixtures and must not modify a contributor's project files.
+Tests must create their own temporary fixtures and must not modify a contributor's project files. If you modify any mirrored workflow file, template, reference manual, script, or test, run `bash scripts/sync_pack.sh --sync` before committing.
 
 ## Pull request checklist
 
 - [ ] The proposal explains which project context or evidence problem it solves.
 - [ ] Global templates remain domain-neutral.
 - [ ] `PASS`, `PARTIAL`, `DRAFT`, `CONFIRMED`, and rollback semantics remain intact.
-- [ ] All local checks pass and all changed links resolve.
+- [ ] `bash scripts/sync_pack.sh --check`, all local checks, and changed links pass.
 - [ ] `CHANGELOG.md` is updated for user-visible changes.
 - [ ] No credentials, local paths, private project files, or generated baselines are included.
 

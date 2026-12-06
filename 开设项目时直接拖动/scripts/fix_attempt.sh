@@ -66,6 +66,10 @@ NEXT_N=$((EXISTING_COUNT + 1))
 CURRENT_TAG="fix-attempt/${ISSUE_ID}/${NEXT_N}"
 TIMESTAMP=$(date +"%Y-%m-%d %H:%M:%S")
 
+if [ "${ALLOW_SECOND_OPINION:-0}" = "1" ] && [ ! -f ".agents/TASK_CARD.md" ] && [ ! -f ".agents/HANDOFF.md" ]; then
+    echo "WARN: ALLOW_SECOND_OPINION=1 但未检测到 .agents/TASK_CARD.md 或 .agents/HANDOFF.md，请及时维护交接卡。"
+fi
+
 # 2. 检查是否触发连续试错次数上限 (同一病灶最多允许 2 次试错，第 3 次尝试前强制跳闸)
 if [ "$NEXT_N" -gt 2 ] && [ "${ALLOW_SECOND_OPINION:-0}" != "1" ]; then
     echo "⚡ ==========================================================="

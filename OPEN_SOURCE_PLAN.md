@@ -1,16 +1,17 @@
 # WEED PLAN.MD Open Source Plan
 
-> Version: `v0.1.0` · Repository: `xiaokunshi5-lang/weed-plan-md`
+> Originally launched at `v0.1.0` · Repository: `xiaokunshi5-lang/weed-plan-md`
 
 ## Purpose
 
-Publish a reusable workflow that helps an AI coding agent understand a project before changing it. The public message is not "follow more rules"; it is "record the first principle, preserve the reason behind stable code, and prove no regression with evidence."
+Publish a reusable workflow that helps an AI coding agent understand a project before changing it. The public message is not "follow more rules"; it is "align intent before coding, record the first principle, preserve the reason behind stable code, and prove no regression with evidence."
 
 ## What is published
 
-- Seven core Markdown documents: the entry README, three global workflows, the bootstrap workflow, the contract template, and the research/implementation record.
-- Six supporting scripts and the isolated regression test.
-- Public-repository files: MIT license, Agent instructions, contribution guide, security policy, changelog, release plan, CI, Issue template, Markdown link check, and `.gitignore`.
+- **Core workflow pack**: entry `README.md`, `核心守则.md` (always-on baseline), three global workflows (plan, repair, UI), bootstrap workflow, contract template, task handoff card template, three on-demand `references/` manuals, and the historical research record (`工作流完善调研与实施计划.md`).
+- **Supporting scripts & self-tests**: eight supporting scripts (`init_project_contract.sh`, `capture_baseline.sh`, `task_card.sh`, `watchdog_gate.sh`, `fix_attempt.sh`, `rollback.sh`, `sync_pack.sh`, `ui_tactile_kit.js`), the 57-assertion isolated regression suite (`tests/test_project_aware_workflow.sh`), and `tests/check_markdown_links.sh`.
+- **Self-contained starter pack**: `开设项目时直接拖动/`, kept byte-identical across 21 mirrored files via `scripts/sync_pack.sh`.
+- **Public-repository files**: MIT license, Agent instructions, contribution guide, security policy, changelog, release plan, CI, Issue template, and `.gitignore`.
 
 Only the current workflow pack is published. Local archives, private projects, process logs, snapshots, baselines, credentials, and absolute workstation paths are excluded. The public Git history begins with one clean release commit.
 
@@ -28,7 +29,7 @@ Examples such as real-time interpretation, games, and expressive frontends illus
 
 - `v0.1.0` is an early public version. Do not claim absolute stability or zero regressions.
 - Keep global templates domain-neutral and place project-specific decisions in the consuming project's contract.
-- Require Shell/JS syntax checks, Markdown local link checks, isolated regression tests, and a clean-clone test before a release.
+- Require Shell/JS syntax checks, pack sync verification (`scripts/sync_pack.sh --check`), Markdown local link checks, isolated regression tests, and a clean-clone test before a release.
 - Do not require users to upload project source. Local evidence configuration and generated baselines remain outside this repository.
 - Prefer new commits for post-publication corrections; do not rewrite public history.
 - Reproducibility and truthful `PASS` / `PARTIAL` semantics take priority over adding more workflow steps.

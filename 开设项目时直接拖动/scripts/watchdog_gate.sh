@@ -12,6 +12,7 @@
 #   - 106 : 契约、基线或证据配置不足
 #   - 107 : 基线本身不稳定且没有已确认的失败签名
 #   - 108 : 冒烟或核心链路回归失败
+#   - 109 : 变更文件数或路径超出任务范围边界 (MAX_DIFF_FILES / ALLOWED_PATHS)
 # ==============================================================================
 set -uo pipefail
 
@@ -32,6 +33,10 @@ BENCH_HIGHER_IS_BETTER="${BENCH_HIGHER_IS_BETTER:-0}"
 PERF_CRITICAL="${PERF_CRITICAL:-0}"
 ALLOW_TEST_EDIT="${ALLOW_TEST_EDIT:-0}"
 ALLOW_UNVERIFIED="${ALLOW_UNVERIFIED:-0}"
+REQUIRE_WAIVER_ADR="${REQUIRE_WAIVER_ADR:-0}"
+REPRO_REPEAT="${REPRO_REPEAT:-1}"
+MAX_DIFF_FILES="${MAX_DIFF_FILES:-}"
+ALLOWED_PATHS="${ALLOWED_PATHS:-}"
 BASELINE_DIR=".agents/baseline"
 UNVERIFIED=()
 BASELINE_FAILURE_SIGNATURE=""
@@ -50,6 +55,11 @@ if [ -n "$BASE_REF_ARG" ]; then
 elif [ -z "$BASE_TAG" ] && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     BASE_TAG=$(git tag -l "pre-fix-*" "pre-feature-*" | tail -n 1 || echo "")
 fi
+
+is_dummy_cmd() {
+    local re='^[[:space:]]*(true|:|exit([[:space:]]+0)?)[[:space:]]*$'
+    [[ "$1" =~ $re ]]
+}
 
 detect_test_cmd() {
     if [ -n "$TEST_CMD" ]; then
@@ -221,6 +231,18 @@ if [ "$BENCH_THRESHOLD" != "${BASELINE_BENCH_THRESHOLD:-}" ] \
     || [ "$PERF_CRITICAL" != "${BASELINE_PERF_CRITICAL:-}" ]; then
     fail 106 "性能阈值、方向或关键性开关相对基线已改变；重新捕获基线。"
 fi
+if ! [[ "$REPRO_REPEAT" =~ ^[1-9][0-9]*$ ]]; then
+    fail 106 "REPRO_REPEAT 必须是正整数，当前值: ${REPRO_REPEAT}"
+fi
+if [ -n "$MAX_DIFF_FILES" ] && ! [[ "$MAX_DIFF_FILES" =~ ^[1-9][0-9]*$ ]]; then
+    fail 106 "MAX_DIFF_FILES 必须是正整数，当前值: ${MAX_DIFF_FILES}"
+fi
+for cmd_var in REPRO_TARGET TEST_CMD CORE_REGRESSION_CMD SMOKE_CMD LINT_CMD BENCH_CMD; do
+    cmd_val="${!cmd_var}"
+    if [ -n "$cmd_val" ] && is_dummy_cmd "$cmd_val"; then
+        fail 106 "拒绝空操作假验证命令: ${cmd_var}=${cmd_val}"
+    fi
+done
 
 RESOLVED_TEST_CMD=$(detect_test_cmd)
 RESOLVED_LINT_CMD=$(detect_lint_cmd)
@@ -279,10 +301,15 @@ else
             *) "$target" ;;
         esac
     }
-    if run_repro_target "$REPRO_TARGET"; then
-        echo "✅ [门禁 1 通过] 目标复现已转绿。"
+    for ((repro_run = 1; repro_run <= REPRO_REPEAT; repro_run++)); do
+        if ! run_repro_target "$REPRO_TARGET"; then
+            fail 101 "目标复现或新增 AC 测试仍失败 (第 ${repro_run}/${REPRO_REPEAT} 次)。"
+        fi
+    done
+    if [ "$REPRO_REPEAT" -gt 1 ]; then
+        echo "✅ [门禁 1 通过] 目标复现已转绿 (连续 ${REPRO_REPEAT} 次)。"
     else
-        fail 101 "目标复现或新增 AC 测试仍失败。"
+        echo "✅ [门禁 1 通过] 目标复现已转绿。"
     fi
 fi
 
@@ -321,6 +348,53 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ -n "$BASE_TAG" ] && 
     echo "✅ [门禁 2 通过] 未发现测试、契约或基线证据篡改 (基线: ${BASE_TAG})。"
 else
     record_unverified "缺少 Git 基线标签，无法执行 Diff 防作弊比对。"
+fi
+
+SCOPE_BASE_REF="${BASE_TAG:-${BASELINE_SHA:-}}"
+if { [ -n "$MAX_DIFF_FILES" ] || [ -n "$ALLOWED_PATHS" ]; } \
+    && git rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+    && [ -n "$SCOPE_BASE_REF" ] \
+    && git rev-parse --verify "${SCOPE_BASE_REF}^{commit}" >/dev/null 2>&1; then
+    CHANGED_SCOPE_FILES=$(
+        {
+            git diff --name-only --find-renames "${SCOPE_BASE_REF}" -- . ':(exclude).agents'
+            git ls-files --others --exclude-standard -- . ':(exclude).agents'
+        } | sed '/^[[:space:]]*$/d' | sort -u
+    )
+    if [ -n "$REPRO_TARGET" ]; then
+        REPRO_REL="${REPRO_TARGET#./}"
+        if ! git cat-file -e "${SCOPE_BASE_REF}:${REPRO_REL}" 2>/dev/null; then
+            CHANGED_SCOPE_FILES=$(printf '%s\n' "$CHANGED_SCOPE_FILES" | grep -vxF "$REPRO_REL" || true)
+        fi
+    fi
+    if [ -n "$CHANGED_SCOPE_FILES" ]; then
+        CHANGED_COUNT=$(printf '%s\n' "$CHANGED_SCOPE_FILES" | sed '/^[[:space:]]*$/d' | wc -l | tr -d ' ')
+    else
+        CHANGED_COUNT=0
+    fi
+    if [ -n "$MAX_DIFF_FILES" ] && [ "$CHANGED_COUNT" -gt "$MAX_DIFF_FILES" ]; then
+        printf '%s\n' "$CHANGED_SCOPE_FILES" | sed 's/^/    - /'
+        fail 109 "BLOCKED (109): scope boundary exceeded (changed=${CHANGED_COUNT} > MAX_DIFF_FILES=${MAX_DIFF_FILES})"
+    fi
+    if [ -n "$ALLOWED_PATHS" ] && [ "$CHANGED_COUNT" -gt 0 ]; then
+        IFS=' ' read -r -a ALLOWED_TOKENS <<<"$(printf '%s' "$ALLOWED_PATHS" | tr ',\t\r\n' '    ')"
+        if [ "${#ALLOWED_TOKENS[@]}" -gt 0 ]; then
+            while IFS= read -r cfile; do
+                [ -z "$cfile" ] && continue
+                matched=0
+                for prefix in "${ALLOWED_TOKENS[@]}"; do
+                    prefix="${prefix#./}"
+                    if [ -n "$prefix" ] && [[ "$cfile" == "${prefix}"* ]]; then
+                        matched=1
+                        break
+                    fi
+                done
+                if [ "$matched" -ne 1 ]; then
+                    fail 109 "BLOCKED (109): scope boundary exceeded (disallowed path: ${cfile})"
+                fi
+            done <<<"$CHANGED_SCOPE_FILES"
+        fi
+    fi
 fi
 
 # ------------------------------------------------------------------------------
@@ -413,6 +487,16 @@ if [ "${#UNVERIFIED[@]}" -gt 0 ]; then
     printf '    - %s\n' "${UNVERIFIED[@]}"
     if [ "$ALLOW_UNVERIFIED" != "1" ]; then
         fail 106 "存在未验证项目证据。须补齐证据；确需豁免时由用户设置 ALLOW_UNVERIFIED=1 并记录 ADR。"
+    fi
+    HAS_WAIVER_ADR=0
+    if [ -d ".agents/decisions" ] && find ".agents/decisions" -maxdepth 2 -type f -name '*.md' -print -quit | grep -q .; then
+        HAS_WAIVER_ADR=1
+    fi
+    if [ "$HAS_WAIVER_ADR" -ne 1 ]; then
+        if [ "$REQUIRE_WAIVER_ADR" = "1" ]; then
+            fail 106 "REQUIRE_WAIVER_ADR=1: ALLOW_UNVERIFIED=1 缺少 .agents/decisions/*.md 豁免 ADR 记录。"
+        fi
+        echo "WARN: ALLOW_UNVERIFIED=1 without waiver ADR in .agents/decisions/"
     fi
     echo "🏆 ==========================================================="
     echo "   [看门狗结论 PARTIAL] 已验证项通过；豁免项已在上方列明。"
