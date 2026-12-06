@@ -34,7 +34,7 @@
 | **`M3` 技术债治理** | 行为等价的结构重整与解耦 | 表征测试先护航、单独立项，绝不偷渡进日常修复（默认 `>=R2`） |
 | **`M4` 高标攻坚** | 100x 提速、删掉一半代码库、Bug 转属性测试、隐式不变量证明或找反例 | 走 **4-Gate 科学闭环**，沙盒内放手重写或大删，由不可篡改的外部尺子托底（默认 `R3`） |
 
-`M4` 受 Lauren Tan（`@poteto`）在 [X 原帖](https://x.com/poteto/status/2126754224843473374) 中提出的四类高标提示启发，并结合了 Cursor [`pstack`](https://github.com/cursor/plugins/blob/main/pstack/docs/guide/02-poteto-mode.md) 中 `/reframe` 与 `/sharpen`（*"deeper but not bigger"*，追问 *"what other than you or the agent would show the result is right"*）的验证思想——在 [`高标攻坚手册.md`](./高标攻坚手册.md) 里把大胆假设关进科学笼子：
+`M4` 在 [`高标攻坚手册.md`](./高标攻坚手册.md) 中用 **4-Gate 科学闭环**把大胆的高标目标关进可验证的工程笼子：
 
 1. **Gate 0 物理可行性快败门**：先跑真实 Profiling 与依赖拓扑测绘，按阿姆达尔定律和 I/O 下限算天花板；如果 95% 耗时在外部数据库 RTT，纯改应用层不可能提速 100x，**立刻停手并交付实测瓶颈和可行替代方案**，不许吹牛造假。
 2. **Gate 1 锁定不可篡改的外部 Oracle**：写好差分对比语料、属性测试或固定基准，由 [`capture_baseline.sh`](./scripts/capture_baseline.sh) 算死 **`oracle.sha256`**——探索阶段作者敢改测试尺子一字节，门禁直接 **`Exit 104 FAIL`**。
@@ -155,5 +155,4 @@ bash tests/test_project_aware_workflow.sh
 
 ## 致谢、贡献与许可
 
-- 高标攻坚模式（`M4`）的四个挑战原型源自 Lauren Tan（`@poteto`）的 [X 原帖](https://x.com/poteto/status/2126754224843473374)，任务澄清与外部验证视角吸收了 Cursor [`pstack`](https://github.com/cursor/plugins/blob/main/pstack/docs/guide/02-poteto-mode.md)（`/reframe`、`/sharpen`）的公开设计。
 - 欢迎提可复现 Issue 或 PR，规范见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)；安全问题请按 [`SECURITY.md`](./SECURITY.md) 私下报告；发布边界与版本历史见 [`OPEN_SOURCE_PLAN.md`](./OPEN_SOURCE_PLAN.md) 与 [`CHANGELOG.md`](./CHANGELOG.md)。本项目基于 [MIT License](./LICENSE) 开源。
